@@ -40,7 +40,7 @@ Single test: `go test -run TestName -v`. There is no lint tool beyond `gofmt` + 
 | `transform.go` | Activation gates + `system[]` rewrite; holds `currentConfig` (atomic pointer) |
 | `cloaking.go` | Paragraph-level sanitizer for opencode system text |
 | `cch.go` | Billing-header construction: `cch` hash + version suffix |
-| `useragent.go` | Canonical Claude Code User-Agent detection (gate only) |
+| `useragent.go` | User-Agent gates: canonical Claude Code detection + built-in opencode prefix pattern (`opencodeUAPattern`, deliberately not configurable) |
 | `.github/scripts/package-release.go` | `//go:build ignore` CI packager: wraps the built library in the plugin-store zip layout (`<id>_<ver>_<goos>_<goarch>.zip`, lib at zip root) and emits its `sha256sum` line |
 
 ## Host contract invariants (breaking these fails silently in production)

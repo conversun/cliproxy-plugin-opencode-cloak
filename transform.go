@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"net/http"
-	"regexp"
 	"strings"
 	"sync/atomic"
 
@@ -16,7 +15,6 @@ import (
 type resolvedConfig struct {
 	version    string
 	entrypoint string
-	opencodeUA *regexp.Regexp
 }
 
 // currentConfig holds the active resolved configuration. It is replaced
@@ -26,7 +24,7 @@ var currentConfig atomic.Pointer[resolvedConfig]
 const claudeCodeSystemPrompt = "You are Claude Code, Anthropic's official CLI for Claude."
 
 const (
-	defaultClaudeCodeUserAgent = "claude-cli/2.1.63 (external, cli)"
+	defaultClaudeCodeUserAgent = "claude-cli/2.1.258 (external, cli)"
 )
 
 // defaultConfig returns the built-in configuration used before any host
@@ -36,7 +34,6 @@ func defaultConfig() resolvedConfig {
 	return resolvedConfig{
 		version:    identity.version,
 		entrypoint: identity.entrypoint,
-		opencodeUA: regexp.MustCompile("(?i)^opencode/"),
 	}
 }
 
@@ -128,7 +125,7 @@ func transformInterceptAfter(req pluginapi.RequestInterceptRequest, cfg resolved
 	}
 
 	originalSystemText := systemText(system)
-	userAgentMatches := userAgent != "" && cfg.opencodeUA != nil && cfg.opencodeUA.MatchString(userAgent)
+	userAgentMatches := userAgent != "" && opencodeUAPattern.MatchString(userAgent)
 	if !userAgentMatches && !strings.Contains(originalSystemText, opencodeIdentityPrefix) {
 		return nil, false
 	}

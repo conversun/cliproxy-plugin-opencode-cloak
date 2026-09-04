@@ -35,10 +35,6 @@ import "C"
 
 import (
 	"encoding/json"
-	"fmt"
-	"os"
-	"regexp"
-	"strings"
 	"unsafe"
 
 	"github.com/router-for-me/CLIProxyAPI/v7/sdk/pluginabi"
@@ -63,7 +59,6 @@ type lifecycleRequest struct {
 
 type pluginConfig struct {
 	ClaudeCodeUserAgent string `yaml:"claude_code_user_agent"`
-	OpencodeUARegex     string `yaml:"opencode_ua_regex"`
 }
 
 type registration struct {
@@ -167,14 +162,6 @@ func configure(raw []byte) error {
 		resolved.version = identity.version
 		resolved.entrypoint = identity.entrypoint
 	}
-	if pattern := strings.TrimSpace(cfg.OpencodeUARegex); pattern != "" {
-		compiled, errCompile := regexp.Compile(pattern)
-		if errCompile != nil {
-			fmt.Fprintf(os.Stderr, "opencode-cloak: invalid opencode_ua_regex %q: %v; keeping default\n", pattern, errCompile)
-		} else {
-			resolved.opencodeUA = compiled
-		}
-	}
 	currentConfig.Store(&resolved)
 	return nil
 }
@@ -193,11 +180,6 @@ func pluginRegistration() registration {
 					Name:        "claude_code_user_agent",
 					Type:        pluginapi.ConfigFieldTypeString,
 					Description: "Canonical Claude Code User-Agent shared with CLIProxyAPI's claude-header-defaults.user-agent.",
-				},
-				{
-					Name:        "opencode_ua_regex",
-					Type:        pluginapi.ConfigFieldTypeString,
-					Description: "Regex identifying an opencode client by User-Agent.",
 				},
 			},
 		},

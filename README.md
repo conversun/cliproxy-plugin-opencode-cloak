@@ -63,8 +63,9 @@ normally.
 3. It is not a real Claude Code request (canonical Claude Code UA *and* the Claude Code prompt).
 4. The model does not start with `claude-3-5-haiku` (native skips cloaking there too, so the plugin
    must not strip the prompt).
-5. **Positive opencode evidence**: the client User-Agent matches `opencode_ua_regex`, or a system
-   paragraph contains the exact text `You are OpenCode`.
+5. **Positive opencode evidence**: the client User-Agent starts with `opencode/` (case-insensitive,
+   paragraph contains the exact text `You are OpenCode`. The prefix check is built in and not
+   configurable, so a fresh install with no plugin config works unchanged.
 6. A valid billing header can be derived from the first user message.
 
 Gate 5 is the safety net. Merely "not Claude Code" is not enough, so Cherry Studio, Cline, generic SDKs,
@@ -136,7 +137,7 @@ The global switch lives in the management panel under
 Plugin Store page warns that "plugins.enabled is false, so installed plugins will not become effective".
 
 The defaults are already self-consistent: the plugin's built-in Claude Code identity is
-`claude-cli/2.1.63 (external, cli)`, which is exactly the fingerprint CLIProxyAPI itself falls back to
+`claude-cli/2.1.258 (external, cli)`, which is exactly the fingerprint CLIProxyAPI itself falls back to
 when `claude-header-defaults.user-agent` is unset — so the billing header in the body and the outgoing
 HTTP `User-Agent` agree without you touching anything.
 
@@ -151,8 +152,7 @@ Everything below is optional and fully configurable in the management panel — 
 
 | Field | Default | What it does |
 |---|---|---|
-| `claude_code_user_agent` | `claude-cli/2.1.63 (external, cli)` | The Claude Code identity the plugin encodes into the billing header (`cc_version`, `cc_entrypoint`). Must be a canonical UA — `claude-cli/<version> (external, cli\|sdk-cli)` — anything else is ignored and the default is kept. |
-| `opencode_ua_regex` | `(?i)^opencode/` | Regex that identifies an opencode client by User-Agent (gate 5). An invalid regex logs a warning and falls back to the default. |
+| `claude_code_user_agent` | `claude-cli/2.1.258 (external, cli)` | The Claude Code identity the plugin encodes into the billing header (`cc_version`, `cc_entrypoint`). Must be a canonical UA — `claude-cli/<version> (external, cli\|sdk-cli)` — anything else is ignored and the default is kept. |
 
 ### Host User-Agent — *Config Management → Advanced & Experimental → Header Defaults → Claude Header Defaults → User-Agent*
 
@@ -166,8 +166,8 @@ upstream; the plugin never reads it.
 A mismatch makes the upstream request contradict itself.
 
 To track a newer Claude Code release, put the same tuple in both places, e.g.
-`claude-cli/2.1.220 (external, sdk-cli)` — the plugin then emits `cc_version=2.1.220.*` and
-`cc_entrypoint=sdk-cli`, while native still sends `X-App: cli`.
+`claude-cli/2.1.300 (external, cli)` — the plugin then emits `cc_version=2.1.300.*` and
+`cc_entrypoint=cli` in the billing header.
 
 <details>
 <summary>The same thing in <code>config.yaml</code></summary>
@@ -179,7 +179,7 @@ plugins:
   configs:
     opencode-cloak:
       enabled: true
-      claude_code_user_agent: &claude_code_ua "claude-cli/2.1.220 (external, sdk-cli)"
+      claude_code_user_agent: &claude_code_ua "claude-cli/2.1.300 (external, cli)"
 
 claude-header-defaults:
   user-agent: *claude_code_ua   # same value as the plugin's claude_code_user_agent

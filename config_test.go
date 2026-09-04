@@ -49,3 +49,58 @@ func TestConfigure_keepsDefaultVersion_whenClaudeCodeUserAgentIsInvalid(t *testi
 		t.Fatalf("configured version = %q, want default %q", got, defaultConfig().version)
 	}
 }
+
+func TestDefaultConfig_pinsCLIProxyAPIFallbackBaseline(t *testing.T) {
+	// Given / When
+	cfg := defaultConfig()
+
+	// Then — must track CLIProxyAPI's claude-header-defaults fallback baseline
+	// (upstream df7e04e). Bump this together with defaultClaudeCodeUserAgent.
+	if cfg.version != "2.1.258" {
+		t.Fatalf("default version = %q, want %q", cfg.version, "2.1.258")
+	}
+	if cfg.entrypoint != "cli" {
+		t.Fatalf("default entrypoint = %q, want %q", cfg.entrypoint, "cli")
+	}
+}
+
+func TestConfigure_keepsBuiltInOpencodeGate_whenConfigOmitsOrStaleRegex(t *testing.T) {
+	cases := []struct {
+		name       string
+		yamlConfig string
+	}{
+		{
+			name:       "fresh install carries only the enabled switch",
+			yamlConfig: "enabled: true\n",
+		},
+		{
+			name:       "config written before the regex was built in still carries the key",
+			yamlConfig: "opencode_ua_regex: \"(?i)^notopencode/\"\n",
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			// Given
+			currentConfig.Store(nil)
+			t.Cleanup(func() { currentConfig.Store(nil) })
+			request, errMarshal := json.Marshal(lifecycleRequest{ConfigYAML: []byte(testCase.yamlConfig)})
+			if errMarshal != nil {
+				t.Fatalf("marshal lifecycle request: %v", errMarshal)
+			}
+
+			// When
+			errConfigure := configure(request)
+
+			// Then — the built-in gate applies regardless of the config content.
+			if errConfigure != nil {
+				t.Fatalf("configure() error = %v", errConfigure)
+			}
+			if !opencodeUAPattern.MatchString("opencode/1.14.3") {
+				t.Fatal("built-in opencode UA gate no longer matches an opencode User-Agent")
+			}
+			if opencodeUAPattern.MatchString("notopencode/1.0") {
+				t.Fatal("config-provided regex must not override the built-in opencode UA gate")
+			}
+		})
+	}
+}

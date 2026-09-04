@@ -9,6 +9,12 @@ import (
 // the version and billing entrypoint.
 var claudeCodeUAPattern = regexp.MustCompile(`(?i)^claude-cli/(\d{1,4}(?:\.\d{1,4}){1,3}) \(external, (cli|sdk-cli)\)$`)
 
+// opencodeUAPattern identifies an opencode client by User-Agent (activation
+// gate 5). It is built in, not configurable: opencode's UA shape
+// `opencode/<version>` is stable, and an empty or stale opencode_ua_regex
+// config key must never widen or narrow the gate.
+var opencodeUAPattern = regexp.MustCompile(`(?i)^opencode/`)
+
 type claudeCodeUserAgent struct {
 	version    string
 	entrypoint string
