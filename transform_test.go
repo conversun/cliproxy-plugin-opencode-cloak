@@ -30,8 +30,8 @@ func TestTransformInterceptAfter_preservesSanitizedSystemBlocks_whenOpencodeUser
 	if !strings.HasPrefix(got.Get("system.0.text").String(), "x-anthropic-billing-header:") {
 		t.Fatalf("system[0] = %q, want billing header", got.Get("system.0.text").String())
 	}
-	if identity := got.Get("system.1.text").String(); identity != claudeCodeSystemPrompt {
-		t.Fatalf("system[1] = %q, want Claude Code identity", identity)
+	if identity := got.Get("system.1.text").String(); identity != claudeAgentSystemPrompt {
+		t.Fatalf("system[1] = %q, want Claude Agent SDK identity", identity)
 	}
 	if preserved := got.Get("system.2.text").String(); preserved != "Keep this system instruction." {
 		t.Fatalf("system[2] = %q, want preserved sanitized instruction", preserved)
@@ -93,6 +93,13 @@ func TestTransformInterceptAfter_skipsProtectedRequests(t *testing.T) {
 			req: newTransformRequest(
 				`{"system":[{"type":"text","text":"You are Claude Code, Anthropic's official CLI for Claude."}],"messages":[{"role":"user","content":"hello"}]}`,
 				http.Header{"User-Agent": []string{"claude-cli/2.1.87 (external, cli)"}},
+			),
+		},
+		{
+			name: "real Claude Agent SDK with OpenCode mention",
+			req: newTransformRequest(
+				`{"system":[{"type":"text","text":"`+claudeAgentSystemPrompt+`"},{"type":"text","text":"You are OpenCode is a quoted example."}],"messages":[{"role":"user","content":"hello"}]}`,
+				http.Header{"User-Agent": []string{"claude-cli/2.1.280 (external, sdk-cli)"}},
 			),
 		},
 		{

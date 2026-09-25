@@ -160,7 +160,6 @@ func configure(raw []byte) error {
 	resolved := defaultConfig()
 	if identity, ok := parseClaudeCodeUserAgent(cfg.ClaudeCodeUserAgent); ok {
 		resolved.version = identity.version
-		resolved.entrypoint = identity.entrypoint
 	}
 	currentConfig.Store(&resolved)
 	return nil

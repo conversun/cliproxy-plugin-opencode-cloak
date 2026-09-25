@@ -9,8 +9,8 @@ User-Agent: opencode/1.14.30 (darwin; arm64)
   [2] # Tool Usage\n\nUse the available tools to read and edit files. Prefer ripgrep for searching the codebase.
 
 --- OUTPUT system[] (billing + identity + sanitized originals) ---
-  [0] x-anthropic-billing-header: cc_version=2.1.258.a5a; cc_entrypoint=cli; cch=8ee91;
-  [1] You are Claude Code, Anthropic's official CLI for Claude.
+  [0] x-anthropic-billing-header: cc_version=2.1.258.a5a; cc_entrypoint=sdk-cli; cch=8ee91;
+  [1] You are a Claude agent, built on Anthropic's Claude Agent SDK.
   [2] You help users complete software engineering tasks efficiently.
   [3] # Help & Feedback
   [4] # Tool Usage\n\nUse the available tools to read and edit files. Prefer ripgrep for searching the codebase.

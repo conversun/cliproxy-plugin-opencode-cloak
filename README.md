@@ -36,10 +36,10 @@ On a request that passes the [activation gates](#when-it-activates):
 1. **Sanitizes the opencode system prompt** — drops the `You are OpenCode` identity paragraph and any
    paragraph containing an opencode URL, rewrites two classifier-trigger phrases, and keeps everything
    else. Block order and metadata (including `cache_control`) are preserved; `messages` is never touched.
-2. **Prepends the Claude fingerprint blocks**, producing:
+2. **Prepends the Claude Agent SDK fingerprint blocks**, producing:
 
 ```
-[ <x-anthropic-billing-header>, "You are Claude Code, Anthropic's official CLI for Claude.", <sanitized original blocks...> ]
+[ <x-anthropic-billing-header>, "You are a Claude agent, built on Anthropic's Claude Agent SDK.", <sanitized original blocks...> ]
 ```
 
 A billing header at `system[0]` makes CLIProxyAPI's native system-prompt replacement step aside. The
@@ -49,7 +49,7 @@ over the final upstream body.
 | Concern | Owner |
 |---|---|
 | Sanitizing and preserving opencode's system blocks | **this plugin** |
-| Billing-header version, suffix, and entrypoint | **this plugin** |
+| Billing-header version, suffix, and fixed `sdk-cli` entrypoint | **this plugin** |
 | `cch` signing over the final body | native |
 | Outgoing client profile, request-level identity fields, body normalization | native |
 
@@ -60,7 +60,7 @@ normally.
 
 1. Source format and target format are both `claude`.
 2. `system[0]` is not already a billing header (the transform is idempotent).
-3. It is not a real Claude Code request (canonical Claude Code UA *and* the Claude Code prompt).
+3. It is not a real Claude Code / Agent SDK request (canonical Claude Code UA *and* either identity prompt).
 4. The model does not start with `claude-3-5-haiku` (native skips cloaking there too, so the plugin
    must not strip the prompt).
 5. **Positive opencode evidence**: the client User-Agent starts with `opencode/` (case-insensitive,
@@ -144,15 +144,35 @@ HTTP `User-Agent` agree without you touching anything.
 To confirm it is live, open the panel's **Plugins** page: opencode-cloak should show **Registered** and
 **Effective**.
 
+### CLIProxyAPI v7.3.17: explicitly enable OAuth cloaking
+
+In host build `9bdde54`, direct Anthropic `/v1/messages` requests can use a caller-owned
+passthrough path when the OAuth credential has no explicit cloak configuration. The plugin
+still rewrites the system blocks, but the host can forward the original `opencode/...`
+User-Agent instead of applying `claude-header-defaults`. A registered plugin alone therefore
+does not establish a consistent upstream fingerprint.
+
+For the Claude OAuth credential used by OpenCode, explicitly set the top-level metadata field
+`"cloak_mode": "auto"` in its auth JSON, preserving all existing fields. Back up the credential
+before editing it. This opts the credential into the host's native cloaking pipeline without
+enabling strict prompt replacement. Verify that the host reloads the credential and that the
+actual upstream User-Agent is the configured `claude-cli/...` value.
+
+This is a host-side prerequisite, not something the request-body plugin can repair by changing
+its billing header. Merely updating the plugin or setting `claude-header-defaults.user-agent`
+does not disable this passthrough path. See the host's
+[request-header policy](https://github.com/router-for-me/CLIProxyAPI/blob/9bdde54b59d1af70ae0534a0ef61b2c3361a1257/internal/runtime/executor/claude_executor_request.go)
+and [explicit cloak policy](https://github.com/router-for-me/CLIProxyAPI/blob/9bdde54b59d1af70ae0534a0ef61b2c3361a1257/internal/runtime/executor/claude_executor_cloaking.go).
+
 ## Optional: advanced settings
 
-Everything below is optional and fully configurable in the management panel — no YAML editing required.
+The version overrides below are optional and configurable in the management panel.
 
 ### Plugin fields — *Plugins → opencode-cloak → Edit config → Config fields*
 
 | Field | Default | What it does |
 |---|---|---|
-| `claude_code_user_agent` | `claude-cli/2.1.258 (external, cli)` | The Claude Code identity the plugin encodes into the billing header (`cc_version`, `cc_entrypoint`). Must be a canonical UA — `claude-cli/<version> (external, cli\|sdk-cli)` — anything else is ignored and the default is kept. |
+| `claude_code_user_agent` | `claude-cli/2.1.258 (external, cli)` | Supplies the billing-header version (`cc_version`). Billing always uses `cc_entrypoint=sdk-cli`, matching the Agent SDK identity. Must be a canonical UA — `claude-cli/<version> (external, cli\|sdk-cli)` — anything else is ignored and the default is kept. |
 
 ### Host User-Agent — *Config Management → Advanced & Experimental → Header Defaults → Claude Header Defaults → User-Agent*
 
@@ -165,9 +185,12 @@ upstream; the plugin never reads it.
 (transport header) describe the same client. Set them to the **same string**, or leave both untouched.
 A mismatch makes the upstream request contradict itself.
 
-To track a newer Claude Code release, put the same tuple in both places, e.g.
-`claude-cli/2.1.300 (external, cli)` — the plugin then emits `cc_version=2.1.300.*` and
-`cc_entrypoint=cli` in the billing header.
+The local `opencode-anthropic-auth` reference at `78c1df4` reports version `2.1.280`.
+To use that version, put `claude-cli/2.1.280 (external, cli)` in both places. The plugin
+then emits `cc_version=2.1.280.*` and `cc_entrypoint=sdk-cli`. The HTTP UA's `cli` and
+billing's `sdk-cli` are intentionally different, as in the reference implementation.
+The built-in version remains `2.1.258` to match the host fallback; updating only the
+plugin's default would leave the outgoing HTTP version behind.
 
 <details>
 <summary>The same thing in <code>config.yaml</code></summary>
@@ -179,7 +202,7 @@ plugins:
   configs:
     opencode-cloak:
       enabled: true
-      claude_code_user_agent: &claude_code_ua "claude-cli/2.1.300 (external, cli)"
+      claude_code_user_agent: &claude_code_ua "claude-cli/2.1.280 (external, cli)"
 
 claude-header-defaults:
   user-agent: *claude_code_ua   # same value as the plugin's claude_code_user_agent

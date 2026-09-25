@@ -22,6 +22,7 @@ type resolvedConfig struct {
 var currentConfig atomic.Pointer[resolvedConfig]
 
 const claudeCodeSystemPrompt = "You are Claude Code, Anthropic's official CLI for Claude."
+const claudeAgentSystemPrompt = "You are a Claude agent, built on Anthropic's Claude Agent SDK."
 
 const (
 	defaultClaudeCodeUserAgent = "claude-cli/2.1.258 (external, cli)"
@@ -32,8 +33,9 @@ const (
 func defaultConfig() resolvedConfig {
 	identity, _ := parseClaudeCodeUserAgent(defaultClaudeCodeUserAgent)
 	return resolvedConfig{
-		version:    identity.version,
-		entrypoint: identity.entrypoint,
+		version: identity.version,
+		// The reference uses SDK billing even with an (external, cli) HTTP UA.
+		entrypoint: "sdk-cli",
 	}
 }
 
@@ -85,7 +87,7 @@ func headerGet(headers http.Header, key string) string {
 }
 
 // transformInterceptAfter aligns opencode requests to the current
-// opencode-anthropic-auth system layout: billing header, Claude Code identity,
+// opencode-anthropic-auth system layout: billing header, Claude Agent SDK identity,
 // then the sanitized original system blocks. The original conversation remains
 // untouched. CLIProxyAPI still owns user-id injection, outgoing headers, and
 // final-body cch re-signing.
@@ -110,7 +112,8 @@ func transformInterceptAfter(req pluginapi.RequestInterceptRequest, cfg resolved
 
 	userAgent := headerGet(req.Headers, "User-Agent")
 	// A genuine Claude Code request already looks correct — leave it alone.
-	if _, ok := parseClaudeCodeUserAgent(userAgent); ok && systemContainsText(system, claudeCodeSystemPrompt) {
+	if _, ok := parseClaudeCodeUserAgent(userAgent); ok &&
+		(systemContainsText(system, claudeCodeSystemPrompt) || systemContainsText(system, claudeAgentSystemPrompt)) {
 		return nil, false
 	}
 
@@ -140,7 +143,7 @@ func transformInterceptAfter(req pluginapi.RequestInterceptRequest, cfg resolved
 		return nil, false
 	}
 
-	blocks := []json.RawMessage{rawTextBlock(billing), rawTextBlock(claudeCodeSystemPrompt)}
+	blocks := []json.RawMessage{rawTextBlock(billing), rawTextBlock(claudeAgentSystemPrompt)}
 	blocks = append(blocks, sanitizeSystemBlocks(system)...)
 	encoded, errMarshal := json.Marshal(blocks)
 	if errMarshal != nil {
